@@ -1,0 +1,55 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="机械动力：物理时刻表"
+authors="MTYCreate"
+logoFile="icon.png"
+description='''
+物理时刻表 —— 让机械动力：铁道模拟（SimuRail）的物理列车也能按机械动力的列车时刻表运行。
+Create Physical Timetable - drives SimuRail physics-bogey trains with Create's train schedules.
+'''
+
+# ---------------- Mixin ----------------
+[[mixins]]
+    config="${mod_id}.mixins.json"
+
+# ---------------- Dependencies ----------------
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="[${neo_version},)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="create"
+    type="required"
+    versionRange="[6.0.10,6.1.0)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="simurail"
+    type="required"
+    versionRange="[0.1.6,0.2.0)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="sable"
+    type="required"
+    versionRange="[2.0.6,)"
+    ordering="AFTER"
+    side="BOTH"
