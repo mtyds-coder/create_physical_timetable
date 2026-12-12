@@ -119,8 +119,8 @@ driveForce  = min(|targetSpeed - speed|, |targetSpeed|) * stress * driveForceFac
 ## 构建
 
 ```powershell
-$env:JAVA_HOME="C:\Users\lishi\.jdks\ms-21.0.11"   # 必须是 JDK 21
-cd D:\idea\mod\physical-timetable
+$env:JAVA_HOME="<你的 JDK 21 安装路径>"   # 必须是 JDK 21
+cd <本仓库目录>
 .\gradlew.bat build
 # 产物：build/libs/physical_timetable-<version>.jar
 ```

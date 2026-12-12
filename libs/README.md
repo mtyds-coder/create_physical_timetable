@@ -17,10 +17,10 @@
 
 ## 最省事的办法
 
-直接从这个整合包的 `mods/` 目录里复制：
+直接从这个整合包的 `mods/` 目录里复制（路径形如）：
 
 ```
-D:\AppData\Minecraft- Java Edition\.minecraft\versions\Create Railway\mods\
+<游戏目录>\versions\<实例名>\mods\
 ```
 
 除了 `sable-companion-common` 需要从 sable jar 里解出来，其余都在那个目录下。

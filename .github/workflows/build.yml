@@ -1,9 +1,6 @@
 name: Build
 
-# 注意：libs/ 下的第三方模组 jar 不进仓库（见 .gitignore / libs/README.md），
-# 所以这个工作流在云端跑 ./gradlew build 会缺依赖。
-# 这里改成只允许手动触发，避免每次 push 都红叉；等以后补上「自动下载依赖」的步骤再改回 push。
-on: workflow_dispatch
+on: [push, pull_request]
 
 jobs:
   build:
