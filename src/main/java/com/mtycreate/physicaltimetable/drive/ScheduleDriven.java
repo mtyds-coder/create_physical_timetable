@@ -18,8 +18,17 @@ public interface ScheduleDriven {
 
 	void physicalTimetable$setDrive(boolean driving, float rpm, float brake, float traction);
 
-	/** 道岔转向：-1 左支、0 直行、+1 右支。 */
+	/** 道岔转向：-1 左支、0 直行、+1 右支。调用后转向接管生效（不需要 setDrive）。 */
 	void physicalTimetable$setSteer(float steer);
+
+	/** 取消转向接管（释放时也会自动取消）。 */
+	void physicalTimetable$clearSteer();
+
+	/**
+	 * 线缆模式下的「倒车」：不改网络转速，而是把应力倍率取负，
+	 * 让 {@code targetSpeed} 的符号反过来。
+	 */
+	void physicalTimetable$setReverse(boolean reverse);
 
 	void physicalTimetable$release();
 

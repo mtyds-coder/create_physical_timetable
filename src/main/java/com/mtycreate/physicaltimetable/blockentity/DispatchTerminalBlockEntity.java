@@ -17,6 +17,7 @@ import com.mtycreate.physicaltimetable.timetable.CreateFilters;
 import com.mtycreate.physicaltimetable.timetable.JunctionRouter;
 import com.mtycreate.physicaltimetable.timetable.TrackPathfinder;
 import com.mtycreate.physicaltimetable.timetable.StopEntry;
+import com.mtycreate.physicaltimetable.wire.DriveByWireBridge;
 import com.simibubi.create.content.trains.schedule.Schedule;
 import com.simibubi.create.content.trains.schedule.ScheduleEntry;
 import com.simibubi.create.content.trains.schedule.ScheduleItem;
@@ -80,6 +81,20 @@ public class DispatchTerminalBlockEntity extends BlockEntity {
 	private float traction = 1f;
 	/** 道岔相：SIMURAIL 的 LEFT/RIGHT 与转向架 trackLat 是否同相，离线无法确定，留个开关。 */
 	private boolean steerInverted;
+	/**
+	 * 控制方式：true = 线缆模式（把目标写成 DriveByWire 的「动力」「刹车」两路红石），
+	 * false = 直接接管转向架（改 getSpeed / getBrakeStrength 等）。
+	 */
+	private boolean wireMode = true;
+
+	// ---- 线缆模式运行时状态（不存档） ----
+	/** 上一次下发的动力档位（-1 = 还没下发过）。 */
+	private int wirePowerSignal = -1;
+	private int wireBrakeSignal = -1;
+	/** 反推出来的「模拟传动器输入端 RPM」（无符号）。 */
+	private float wireRpmInput = 0f;
+	/** 线缆模式下的倒车标志（用应力倍率取负实现）。 */
+	private boolean wireReverse = false;
 
 	// ---- 运行时状态（不存档） ----
 	private String status = "待命";
@@ -211,8 +226,11 @@ public class DispatchTerminalBlockEntity extends BlockEntity {
 				? String.format(" · 道岔:%s%s %.0f格", junction.label(), junction.fromPath() ? "(路径)" : "(方向)",
 						junction.distance())
 				: "";
-		status = String.format("前往 %s · 距离 %.1f 格 · 目标 %.0f km/h%s",
-				entry.station, distanceToTarget, desired / BLOCKS_PER_TICK_PER_KMH / 20 * 20, junctionLine);
+		String wireLine = wireMode
+				? String.format(" · 线缆 动力%d 刹车%d", Math.max(0, wirePowerSignal), Math.max(0, wireBrakeSignal))
+				: "";
+		status = String.format("前往 %s · 距离 %.1f 格 · 目标 %.0f km/h%s%s",
+				entry.station, distanceToTarget, desired / BLOCKS_PER_TICK_PER_KMH / 20 * 20, junctionLine, wireLine);
 	}
 
 	/**
@@ -263,6 +281,10 @@ public class DispatchTerminalBlockEntity extends BlockEntity {
 	// --------------------------------------------------------------- 驱动指令
 
 	private void command(double blocksPerTick, float brake) {
+		if (wireMode) {
+			commandWire(blocksPerTick, brake);
+			return;
+		}
 		double target = Math.max(0, blocksPerTick);
 		for (PhysicsBogeyBlockEntity bogey : bogeys) {
 			if (!(bogey instanceof ScheduleDriven driven)) {
@@ -284,6 +306,110 @@ public class DispatchTerminalBlockEntity extends BlockEntity {
 		}
 	}
 
+	// ------------------------------------------------------------- 线缆模式
+
+	/**
+	 * 线缆模式：不再改转向架的 {@code getSpeed()}，而是把目标速度换算成
+	 * DriveByWire 的「动力」红石档位（驱动航空学「模拟传动器」），
+	 * 把刹车换算成「刹车」红石档位（驱动转向架顶面 → controlMode=BRAKING）。
+	 *
+	 * <p>模拟传动器（simulated:analog_transmission）的比例是
+	 * {@code 输出 = 输入 × 16/(15−s)}（信号越高越快，s=15 断开），
+	 * 刹车则是 {@code getBrakeStrength = (信号/15)²}。
+	 * 输入端 RPM 未知，所以用上一 tick 的实测转速按同一公式反推。
+	 */
+	private void commandWire(double blocksPerTick, float brake) {
+		double target = Math.max(0, blocksPerTick);
+
+		// 转向仍由终端直接接管（线缆只有动力/刹车两条频道）
+		for (PhysicsBogeyBlockEntity bogey : bogeys) {
+			if (bogey instanceof ScheduleDriven driven) {
+				driven.physicalTimetable$setSteer(currentSteer);
+			}
+		}
+		if (!DriveByWireBridge.available()) {
+			return;
+		}
+
+		PhysicsBogeyBlockEntity reference = null;
+		for (PhysicsBogeyBlockEntity bogey : bogeys) {
+			if (!bogey.isUnpowered() && bogey.getOptions().getStress() != 0) {
+				reference = bogey;
+				break;
+			}
+		}
+		if (reference == null) {
+			return;
+		}
+
+		float step = reference.getFacing().getAxisDirection().getStep();
+		float stressSign = Math.signum(reference.getOptions().getStress());
+		if (stressSign == 0) {
+			stressSign = 1;
+		}
+		float k = step * stressSign;
+
+		float net = reference.getSpeed();               // 动力网络 RPM（线缆模式下没有覆写）
+		int applied = wirePowerSignal < 0 ? 0 : wirePowerSignal;
+		float observed = Math.abs(net);
+
+		// 用「输出 = 输入 × 16/(15−s)」反推输入端转速
+		if (applied <= 14 && observed > 0.02f) {
+			wireRpmInput = observed * (15 - applied) / 16f;
+		}
+
+		double desiredRpm = 4.0 * target;
+		int power;
+		if (desiredRpm < 0.02) {
+			power = 15;                             // 目标 0：断开动力
+		} else if (wireRpmInput < 0.01f) {
+			power = 0;                              // 还没标定：先给最低档
+		} else {
+			double ideal = 15.0 - 16.0 * wireRpmInput / desiredRpm;
+			if (ideal > 14.0) {
+				power = 15;                         // 比最低档还慢：断电，改用刹车
+			} else {
+				power = (int) Math.round(Math.max(0, Math.min(14, ideal)));
+			}
+		}
+
+		// 倒车：把应力倍率取负（线缆改不了转速符号）
+		if (observed > 0.02f) {
+			float naturalSign = Math.signum(net * k);
+			wireReverse = naturalSign * direction < 0;
+		}
+		for (PhysicsBogeyBlockEntity bogey : bogeys) {
+			if (bogey instanceof ScheduleDriven driven) {
+				driven.physicalTimetable$setReverse(wireReverse);
+			}
+		}
+
+		// 刹车：控制强度会被平方，这里先开方
+		int brakeSignal = (int) Math.round(15.0 * Math.sqrt(Math.max(0, Math.min(1, brake))));
+
+		// 目标速度低于传动器最低档时断电，用刹车把速度压回曲线
+		if (power == 15 && desiredRpm >= 0.02 && measuredSpeed > target + 0.01) {
+			double overspeed = measuredSpeed - target;
+			double frac = Math.max(0.15, Math.min(1.0, overspeed / 0.25));
+			brakeSignal = Math.max(brakeSignal, (int) Math.round(15.0 * Math.sqrt(frac)));
+		}
+
+		DriveByWireBridge.setSignal(level, worldPosition, DriveByWireBridge.POWER_CHANNEL, power);
+		DriveByWireBridge.setSignal(level, worldPosition, DriveByWireBridge.BRAKE_CHANNEL, brakeSignal);
+		wirePowerSignal = power;
+		wireBrakeSignal = brakeSignal;
+	}
+
+	private void clearWireOutput() {
+		if (wirePowerSignal >= 0 || wireBrakeSignal >= 0) {
+			DriveByWireBridge.clear(level, worldPosition);
+		}
+		wirePowerSignal = -1;
+		wireBrakeSignal = -1;
+		wireRpmInput = 0f;
+		wireReverse = false;
+	}
+
 	private void hold() {
 		command(0, 1f);
 	}
@@ -294,6 +420,7 @@ public class DispatchTerminalBlockEntity extends BlockEntity {
 				driven.physicalTimetable$release();
 			}
 		}
+		clearWireOutput();
 		distanceToTarget = -1;
 		awayTicks = 0;
 	}
@@ -579,6 +706,19 @@ public class DispatchTerminalBlockEntity extends BlockEntity {
 		setChanged();
 	}
 
+	public boolean isWireMode() {
+		return wireMode;
+	}
+
+	public void setWireMode(boolean wire) {
+		if (this.wireMode == wire) {
+			return;
+		}
+		this.wireMode = wire;
+		releaseAll();          // 切换方式前先松开旧的控制（直接接管的 RPM / 线缆信号）
+		setChanged();
+	}
+
 	public void setTraction(float traction) {
 		this.traction = Math.max(0.1f, Math.min(1f, traction));
 		setChanged();
@@ -677,7 +817,7 @@ public class DispatchTerminalBlockEntity extends BlockEntity {
 			copy.add(entry.copy());
 		}
 		return new TerminalDataPayload(worldPosition, open, running, cyclic, currentIndex, status, measuredSpeed,
-				distanceToTarget, cruiseKmh, directionMode, !scheduleItem.isEmpty(), steerInverted, copy);
+				distanceToTarget, cruiseKmh, directionMode, !scheduleItem.isEmpty(), steerInverted, wireMode, copy);
 	}
 
 	public void applyAction(ServerPlayer player, TerminalActionPayload payload) {
@@ -695,6 +835,7 @@ public class DispatchTerminalBlockEntity extends BlockEntity {
 			case TerminalActionPayload.CLEAR_STOPS -> clearStops();
 			case TerminalActionPayload.SET_TRACTION -> setTraction(payload.value() / 100f);
 			case TerminalActionPayload.TOGGLE_STEER_PHASE -> setSteerInverted(!steerInverted);
+			case TerminalActionPayload.TOGGLE_WIRE_MODE -> setWireMode(!wireMode);
 			default -> {
 			}
 		}
@@ -721,6 +862,7 @@ public class DispatchTerminalBlockEntity extends BlockEntity {
 		tag.putByte("DirectionMode", directionMode);
 		tag.putFloat("Traction", traction);
 		tag.putBoolean("SteerInverted", steerInverted);
+		tag.putBoolean("WireMode", wireMode);
 	}
 
 	@Override
@@ -741,6 +883,7 @@ public class DispatchTerminalBlockEntity extends BlockEntity {
 		directionMode = tag.getByte("DirectionMode");
 		traction = tag.contains("Traction") ? tag.getFloat("Traction") : 1f;
 		steerInverted = tag.getBoolean("SteerInverted");
+		wireMode = !tag.contains("WireMode") || tag.getBoolean("WireMode");
 	}
 
 	@Override
@@ -750,6 +893,6 @@ public class DispatchTerminalBlockEntity extends BlockEntity {
 	}
 
 	public Component displayName() {
-		return Component.translatable("block.physical_timetable.dispatch_terminal");
+		return Component.translatable("block.create_physical_timetable.dispatch_terminal");
 	}
 }

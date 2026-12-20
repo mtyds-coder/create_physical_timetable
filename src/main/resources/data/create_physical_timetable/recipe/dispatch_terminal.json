@@ -6,5 +6,5 @@
     "S": { "item": "create:brass_casing" },
     "C": { "item": "minecraft:clock" }
   },
-  "result": { "id": "physical_timetable:dispatch_terminal", "count": 1 }
+  "result": { "id": "create_physical_timetable:dispatch_terminal", "count": 1 }
 }

@@ -5,7 +5,7 @@ license="${mod_license}"
 [[mods]]
 modId="${mod_id}"
 version="${mod_version}"
-displayName="机械动力：物理时刻表"
+displayName="Create: Physical Timetable"
 authors="MTYCreate"
 logoFile="icon.png"
 description='''
@@ -51,5 +51,13 @@ Create Physical Timetable - drives SimuRail physics-bogey trains with Create's t
     modId="sable"
     type="required"
     versionRange="[2.0.6,)"
+    ordering="AFTER"
+    side="BOTH"
+
+# 可选联动：装了就支持「终端把动力/刹车写成线缆红石频道」；不装则只能用直接接管模式
+[[dependencies.${mod_id}]]
+    modId="drivebywire"
+    type="optional"
+    versionRange="[0.3.0,)"
     ordering="AFTER"
     side="BOTH"

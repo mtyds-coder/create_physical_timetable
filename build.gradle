@@ -71,6 +71,8 @@ dependencies {
     // Pose3d / SubLevelAccess 这些在 Sable 内嵌的 companion 子里，需要单独放出来参与编译。
     compileOnly files('libs/sable-companion-common-1.21.1-1.6.0.jar')
     compileOnly files('libs/simurail-0.1.6+mc1.21.1.jar')
+    // 可选联动：线缆控制（DriveByWire）—— 终端通过它的线缆频道输出「动力 / 刹车」红石信号
+    compileOnly files('libs/drivebywire-0.3.0.jar')
 
     // 开发期运行需要的宿主模组（只用于 runServer/runClient 冒烟测试，不会打进产物）。
     localRuntime files('libs/create-1.21.1-6.0.10.jar')

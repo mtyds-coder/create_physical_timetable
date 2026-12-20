@@ -11,7 +11,7 @@ import net.neoforged.fml.common.Mod;
 @Mod(PhysicalTimetable.MODID)
 public class PhysicalTimetable {
 
-	public static final String MODID = "physical_timetable";
+	public static final String MODID = "create_physical_timetable";
 	public static final Logger LOGGER = LogUtils.getLogger();
 
 	public PhysicalTimetable(IEventBus modBus) {

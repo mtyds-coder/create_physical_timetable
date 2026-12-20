@@ -1,8 +1,0 @@
-{
-  "variants": {
-    "facing=north": { "model": "physical_timetable:block/dispatch_terminal" },
-    "facing=south": { "model": "physical_timetable:block/dispatch_terminal", "y": 180 },
-    "facing=west":  { "model": "physical_timetable:block/dispatch_terminal", "y": 270 },
-    "facing=east":  { "model": "physical_timetable:block/dispatch_terminal", "y": 90 }
-  }
-}

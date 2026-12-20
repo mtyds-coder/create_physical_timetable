@@ -28,6 +28,10 @@ public abstract class PhysicsBogeyBlockEntityMixin implements ScheduleDriven {
 	private float ptTraction = 1;
 	@Unique
 	private float ptSteer = 0;
+	@Unique
+	private boolean ptSteerActive = false;
+	@Unique
+	private boolean ptReverse = false;
 
 	@Override
 	public boolean physicalTimetable$isDriving() {
@@ -49,11 +53,25 @@ public abstract class PhysicsBogeyBlockEntityMixin implements ScheduleDriven {
 		this.ptBrake = 0;
 		this.ptTraction = 1;
 		this.ptSteer = 0;
+		this.ptSteerActive = false;
+		this.ptReverse = false;
 	}
 
 	@Override
 	public void physicalTimetable$setSteer(float steer) {
 		this.ptSteer = Math.max(-1, Math.min(1, steer));
+		this.ptSteerActive = true;
+	}
+
+	@Override
+	public void physicalTimetable$clearSteer() {
+		this.ptSteer = 0;
+		this.ptSteerActive = false;
+	}
+
+	@Override
+	public void physicalTimetable$setReverse(boolean reverse) {
+		this.ptReverse = reverse;
 	}
 
 	@Override
@@ -95,6 +113,9 @@ public abstract class PhysicsBogeyBlockEntityMixin implements ScheduleDriven {
 	private void physicalTimetable$traction(CallbackInfoReturnable<Float> cir) {
 		if (ptDriving) {
 			cir.setReturnValue(ptTraction);
+		} else if (ptReverse) {
+			// 线缆模式：动力由红石给，终端只负责把方向翻过来
+			cir.setReturnValue(-1f);
 		}
 	}
 
@@ -105,7 +126,7 @@ public abstract class PhysicsBogeyBlockEntityMixin implements ScheduleDriven {
 	 */
 	@Inject(method = "getSteerValue", at = @At("HEAD"), cancellable = true)
 	private void physicalTimetable$steer(CallbackInfoReturnable<Float> cir) {
-		if (ptDriving) {
+		if (ptDriving || ptSteerActive) {
 			cir.setReturnValue(ptSteer);
 		}
 	}

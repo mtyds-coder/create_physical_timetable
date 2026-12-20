@@ -7,9 +7,9 @@
 
 | 项目 | 值 |
 |---|---|
-| mod id | `physical_timetable` |
+| mod id | `create_physical_timetable` |
 | 显示名 | 机械动力：物理时刻表 |
-| 版本 | 0.1.0-alpha1 |
+| 版本 | 0.4.0 |
 | MC / 加载器 | 1.21.1 / NeoForge 21.1.x |
 | 依赖 | Create `[6.0.10,6.1.0)`、SimuRail `[0.1.6,0.2)`、Sable `[2.0.6,)` |
 
@@ -22,7 +22,7 @@
 **动力转向架**（不是 Unpowered，且应力不为 0）。
 
 ### 2. 装终端
-把 **列车调度终端**（`physical_timetable:dispatch_terminal`）放在车上。合成：
+把 **列车调度终端**（`create_physical_timetable:dispatch_terminal`）放在车上。合成：
 
 ```
 黄铜板  黄铜机壳  黄铜板
@@ -75,6 +75,22 @@
 （SIMURAIL 的 LEFT/RIGHT 约定与转向架 `trackLat` 是否同相，需要实机才能确认，
 所以留了这个开关作为保险）。
 
+### 6. 线缆控制模式（0.4.0 新增）
+
+界面右侧的 **「控制：线缆 / 直接」** 切换：
+
+- **线缆（默认）**：不再改转向架的 `getSpeed()`，而是把目标速度/刹车换算成
+  **DriveByWire** 的两条红石频道，从**终端方块自己的位置**写出去：
+  - `动力` → 接航空学的 **模拟传动器**（`simulated:analog_transmission`，`输出 = 输入 × 16/(15−s)`，s=15 断开）
+  - `刹车` → 接 SimuRail 转向架**顶面**（`controlMode = BRAKING`，`getBrakeStrength = (信号/15)²`）
+  - 转向仍由终端直接接管 `getSteerValue`（线缆只有这两条频道）
+  - 倒车：把 `getStressMultiplier` 取负来翻方向（线缆改不了转速符号）
+  - 终端会从实测 RPM 反推模拟传动器的输入转速来标定档位
+- **直接**：原来那套（终端改 `getSpeed`/`getBrakeStrength`/`getStressMultiplier`）
+
+状态行会显示实时档位：`… · 线缆 动力3 刹车0`。
+`drivebywire` 是可选依赖：没装时线缆模式什么都不做，请切回「直接」。
+
 ---
 
 ## 实现原理
@@ -122,7 +138,7 @@ driveForce  = min(|targetSpeed - speed|, |targetSpeed|) * stress * driveForceFac
 $env:JAVA_HOME="<你的 JDK 21 安装路径>"   # 必须是 JDK 21
 cd <本仓库目录>
 .\gradlew.bat build
-# 产物：build/libs/physical_timetable-<version>.jar
+# 产物：build/libs/create_physical_timetable-<version>.jar
 ```
 
 `libs/` 里的 Create / SimuRail / Sable 是 `compileOnly`（不打进产物）；

@@ -19,7 +19,7 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record TerminalDataPayload(BlockPos pos, boolean open, boolean running, boolean cyclic, int currentIndex,
 		String status, float speed, float distance, float cruiseKmh, byte directionMode, boolean hasSchedule,
-		boolean steerInverted, List<StopEntry> stops) implements CustomPacketPayload {
+		boolean steerInverted, boolean wireMode, List<StopEntry> stops) implements CustomPacketPayload {
 
 	public static final Type<TerminalDataPayload> TYPE = new Type<>(
 			ResourceLocation.fromNamespaceAndPath(PhysicalTimetable.MODID, "terminal_data"));
@@ -38,6 +38,7 @@ public record TerminalDataPayload(BlockPos pos, boolean open, boolean running, b
 				buf.writeByte(payload.directionMode());
 				buf.writeBoolean(payload.hasSchedule());
 				buf.writeBoolean(payload.steerInverted());
+				buf.writeBoolean(payload.wireMode());
 				buf.writeVarInt(payload.stops()
 						.size());
 				for (StopEntry stop : payload.stops()) {
@@ -58,13 +59,14 @@ public record TerminalDataPayload(BlockPos pos, boolean open, boolean running, b
 				byte directionMode = buf.readByte();
 				boolean hasSchedule = buf.readBoolean();
 				boolean steerInverted = buf.readBoolean();
+				boolean wireMode = buf.readBoolean();
 				int size = buf.readVarInt();
 				List<StopEntry> stops = new ArrayList<>(size);
 				for (int i = 0; i < size; i++) {
 					stops.add(new StopEntry(buf.readUtf(StopEntry.MAX_NAME_LENGTH), buf.readVarInt()));
 				}
 				return new TerminalDataPayload(pos, open, running, cyclic, currentIndex, status, speed, distance,
-						cruise, directionMode, hasSchedule, steerInverted, stops);
+						cruise, directionMode, hasSchedule, steerInverted, wireMode, stops);
 			});
 
 	@Override

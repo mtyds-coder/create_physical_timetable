@@ -38,12 +38,13 @@ public class TerminalScreen extends Screen {
 	private byte directionMode;
 	private boolean hasSchedule;
 	private boolean steerInverted;
+	private boolean wireMode;
 
 	private EditBox nameBox;
 	private EditBox dwellBox;
 
 	public TerminalScreen(TerminalDataPayload payload) {
-		super(Component.translatable("block.physical_timetable.dispatch_terminal"));
+		super(Component.translatable("block.create_physical_timetable.dispatch_terminal"));
 		this.pos = payload.pos();
 		this.stops = new ArrayList<>(payload.stops());
 		this.running = payload.running();
@@ -56,6 +57,7 @@ public class TerminalScreen extends Screen {
 		this.directionMode = payload.directionMode();
 		this.hasSchedule = payload.hasSchedule();
 		this.steerInverted = payload.steerInverted();
+		this.wireMode = payload.wireMode();
 	}
 
 	public void update(TerminalDataPayload payload) {
@@ -71,6 +73,7 @@ public class TerminalScreen extends Screen {
 		directionMode = payload.directionMode();
 		hasSchedule = payload.hasSchedule();
 		steerInverted = payload.steerInverted();
+		wireMode = payload.wireMode();
 		rebuild();
 	}
 
@@ -129,6 +132,11 @@ public class TerminalScreen extends Screen {
 			send(TerminalActionPayload.TOGGLE_STEER_PHASE, 0, "", 0);
 		})
 				.bounds(cx, cy + 88, 78, 18)
+				.build());
+		addRenderableWidget(Button.builder(Component.literal(wireMode ? "控制：线缆" : "控制：直接"), b -> {
+			send(TerminalActionPayload.TOGGLE_WIRE_MODE, 0, "", 0);
+		})
+				.bounds(cx, cy + 110, 78, 18)
 				.build());
 
 		addRenderableWidget(Button.builder(Component.literal("添加停靠点"), b -> {
@@ -195,10 +203,19 @@ public class TerminalScreen extends Screen {
 		PacketDistributor.sendToServer(new TerminalActionPayload(pos, action, index, text, value));
 	}
 
+	/**
+	 * 重写背景绘制：原版 {@code Screen.renderBackground} 会调用
+	 * {@code renderBlurredBackground} 把整个游戏画面高斯模糊掉，
+	 * 那就是「界面背景发糊」的来源。这里改成只压暗，不模糊。
+	 */
+	@Override
+	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		graphics.fill(0, 0, this.width, this.height, 0x9A0A0A0A);
+	}
+
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		renderBackground(graphics, mouseX, mouseY, partialTick);
-		int left = (width - WIDTH) / 2;
+		renderBackground(graphics, mouseX, mouseY, partialTick);		int left = (width - WIDTH) / 2;
 		int top = (height - HEIGHT) / 2;
 		// 面板改成接近不透明：半透明底色会让下面的文字看起来发虚
 		graphics.fill(left, top, left + WIDTH, top + HEIGHT, 0xF0141414);

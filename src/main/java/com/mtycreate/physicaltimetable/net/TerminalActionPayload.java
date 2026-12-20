@@ -28,6 +28,7 @@ public record TerminalActionPayload(BlockPos pos, byte action, int index, String
 	public static final byte CLEAR_STOPS = 11;
 	public static final byte SET_TRACTION = 12;
 	public static final byte TOGGLE_STEER_PHASE = 13;
+	public static final byte TOGGLE_WIRE_MODE = 14;
 
 	public static final Type<TerminalActionPayload> TYPE = new Type<>(
 			ResourceLocation.fromNamespaceAndPath(PhysicalTimetable.MODID, "terminal_action"));

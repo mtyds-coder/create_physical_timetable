@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "create_physical_timetable:block/terminal_front",
+    "down": "create_physical_timetable:block/terminal_top",
+    "up": "create_physical_timetable:block/terminal_top",
+    "north": "create_physical_timetable:block/terminal_front",
+    "south": "create_physical_timetable:block/terminal_side",
+    "west": "create_physical_timetable:block/terminal_side",
+    "east": "create_physical_timetable:block/terminal_side"
+  }
+}

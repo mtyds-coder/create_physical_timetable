@@ -3,7 +3,7 @@
   "pools": [
     {
       "rolls": 1,
-      "entries": [ { "type": "minecraft:item", "name": "physical_timetable:dispatch_terminal" } ],
+      "entries": [ { "type": "minecraft:item", "name": "create_physical_timetable:dispatch_terminal" } ],
       "conditions": [ { "condition": "minecraft:survives_explosion" } ]
     }
   ]
